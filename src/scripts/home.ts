@@ -281,8 +281,6 @@ export function initHome(root: HTMLElement) {
      ses côtés s'écartent jusqu'aux bords, son pied reste au bas de l'écran. Quand elle occupe tout l'écran, on est
      dans les compétences (leur fond noir prend le relais). Aucune transition visible : le bloc
      était un aperçu de la suite. Réversible en remontant. */
-  let linkTl: gsap.core.Timeline | null = null;
-  let fillTl: gsap.core.Timeline | null = null;
   let skillsBg: HTMLElement | null = null;
   let linked = false;
   const linkToSkills = () => {
@@ -893,8 +891,6 @@ export function initHome(root: HTMLElement) {
     caretTl?.kill();
     linkTriggers.forEach((t) => t.kill());
     ScrollTrigger.removeEventListener('refreshInit', setDelayRef);
-    linkTl?.kill();
-    fillTl?.kill();
     skillsBg?.remove();
     caretBlock?.remove();
     window.removeEventListener('resize', placeBlock);
