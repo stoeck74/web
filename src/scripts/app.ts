@@ -14,6 +14,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { initPage, destroyPage } from './pages';
 import { runLoader } from './loader';
+import { setLenis } from './scroll';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -34,11 +35,13 @@ function startLenis() {
   if (reducedMotion.matches) return;
   lenis = new Lenis({ lerp: 0.1, autoRaf: false });
   lenis.on('scroll', ScrollTrigger.update);
+  setLenis(lenis);
 }
 
 function stopLenis() {
   lenis?.destroy();
   lenis = null;
+  setLenis(null);
 }
 
 gsap.ticker.add(raf);

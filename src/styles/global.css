@@ -7,6 +7,7 @@
    La couleur vient des photos des projets. */
 @theme {
   --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Instrument Serif", ui-serif, Georgia, serif; /* texte d'accroche (paragraphe de l'accueil) */
 
   --color-ink: #0e0f10;     /* texte, noir principal */
   --color-paper: #f4f5f5;   /* fond, blanc cassé froid */
@@ -16,15 +17,56 @@
   --color-accent: var(--color-ink); /* à remplacer le jour où une couleur est choisie */
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Échelle typographique et d'espacement, reprise à l'identique de Codrops Interlude (essai).
+     Peu de tailles, très contrastées, toutes fluides (min → max). Noms propres au site pour ne
+     pas écraser l'échelle de Tailwind (text-xl, text-2xl… restent celles de Tailwind).
+       text-label    étiquettes, infos            14 px
+       text-body     texte courant                16 → 17 px
+       text-lead     chapeau                      20 → 28 px
+       text-h2       titre de section             32 → 48 px
+       text-h1       grand intitulé               36 → 72 px
+       text-display  titre de page                48 → 104 px */
+  --text-label: 0.875rem;
+  --text-label--line-height: 1.4;
+  --text-body: clamp(1rem, 0.95rem + 0.2vw, 1.0625rem);
+  --text-body--line-height: 1.65;
+  --text-lead: clamp(1.25rem, 1rem + 0.8vw, 1.75rem);
+  --text-lead--line-height: 1.25;
+  --text-lead--letter-spacing: -0.025em;
+  --text-h2: clamp(2rem, 1.5rem + 1.6vw, 3rem);
+  --text-h2--line-height: 1;
+  --text-h2--letter-spacing: -0.045em;
+  --text-h1: clamp(2.25rem, 1rem + 3.4vw, 4.5rem);
+  --text-h1--line-height: 1;
+  --text-h1--letter-spacing: -0.045em;
+  --text-display: clamp(3rem, 1.3rem + 5.6vw, 6.5rem);
+  --text-display--line-height: 0.88;
+  --text-display--letter-spacing: -0.055em;
+
+  /* Espaces : gap-s, mt-xl, px-gutter… */
+  --spacing-2xs: 0.5rem;
+  --spacing-xs: 0.875rem;
+  --spacing-s: 1.25rem;
+  --spacing-m: 2rem;
+  --spacing-l: clamp(3rem, 2rem + 3vw, 6rem);
+  --spacing-xl: clamp(4.5rem, 3rem + 5vw, 8rem);
+  --spacing-gutter: clamp(1rem, 0.2rem + 2vw, 2rem);
+
+  /* Curseur de frappe : clignotement franc (classe animate-caret) */
+  --animate-caret: caret 1s steps(1) infinite;
+  @keyframes caret {
+    0%, 50% { opacity: 1; }
+    50.01%, 100% { opacity: 0; }
+  }
 }
 
-/* Titres étroits en capitales : <h1 class="title">…</h1> */
+/* Titres étroits (pas de capitales : la casse reste celle du texte) : <h1 class="title">…</h1> */
 @utility title {
   font-stretch: 75%;
   font-weight: 500;
-  text-transform: uppercase;
   line-height: 0.95;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.01em;
 }
 
 /* Largeur étroite seule, sans capitales */
@@ -74,6 +116,16 @@ html.lenis body {
    décale pas quand le scroll est bloqué puis rétabli (loader, futures modales) */
 html {
   scrollbar-gutter: stable;
+}
+
+/* Barre de défilement masquée (accueil) : le défilement reste normal (molette, doigt,
+   clavier), mais sans barre ni réserve pour elle — l'écran entier est utilisable */
+html.hide-scrollbar {
+  scrollbar-gutter: auto;
+  scrollbar-width: none;
+}
+html.hide-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 ::selection {

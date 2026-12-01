@@ -2,6 +2,8 @@
 import { ClientRouter } from 'astro:transitions';
 // Archivo variable avec l'axe de largeur (wdth) : un seul fichier pour le texte et les titres étroits
 import '@fontsource-variable/archivo/wdth.css';
+import '@fontsource/instrument-serif/latin-400.css';
+import '@fontsource/instrument-serif/latin-400-italic.css';
 import '../styles/global.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
@@ -12,12 +14,19 @@ interface Props {
   description?: string;
   /** Identifiant de la page, utilisé pour lancer le JS propre à chaque page */
   namespace: string;
+  /** Afficher le pied de page (désactivé sur l'accueil plein écran) */
+  footer?: boolean;
+  /** Masquer la barre de défilement (accueil) : le défilement reste normal, mais l'écran
+   *  entier est utilisable et le contenu peut toucher le bord droit */
+  hideScrollbar?: boolean;
 }
 
 const {
   title,
   description = 'CSS — Cédric Stoecklin Studio, studio de création web pour architectes et photographes.',
   namespace,
+  footer = true,
+  hideScrollbar = false,
 } = Astro.props;
 
 const fullTitle =
@@ -32,7 +41,7 @@ const introOncePerSession = false;
 ---
 
 <!doctype html>
-<html lang="fr">
+<html lang="fr" class:list={[{ 'hide-scrollbar': hideScrollbar }]}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -62,7 +71,7 @@ const introOncePerSession = false;
       <slot />
     </main>
 
-    <Footer />
+    {footer && <Footer />}
 
     <script>
       import '../scripts/app';

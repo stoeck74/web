@@ -22,7 +22,7 @@ const WORDS = ['Cédric ', 'Stoecklin ', 'Studio'];
 const INTRO_KEY = 'css-intro-seen';
 
 /** Vitesse globale : 1 = normal, 1.3 = plus rapide, 0.8 = plus lent */
-const SPEED = 1;
+const SPEED = 1.7;
 
 /** Cadence du retour arrière : une lettre par mot à chaque battement (secondes) */
 const ERASE_TICK = 0.06;

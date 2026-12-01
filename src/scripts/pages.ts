@@ -4,21 +4,14 @@
  * avant de quitter la page (listeners, observers, timelines…).
  */
 import { gsap } from 'gsap';
+import { initHome } from './home';
 
 type Cleanup = () => void;
 type PageInit = (root: HTMLElement) => Cleanup | void;
 
 const pages: Record<string, PageInit> = {
   home(root) {
-    const tl = gsap.from(root.querySelectorAll('[data-reveal]'), {
-      y: 40,
-      autoAlpha: 0,
-      duration: 1,
-      ease: 'expo.out',
-      stagger: 0.08,
-      delay: 0.15,
-    });
-    return () => tl.kill();
+    return initHome(root);
   },
 
   project(root) {

@@ -10,7 +10,7 @@ const current = Astro.url.pathname;
 // mesures comparables avec le loader. Masqué pendant le loader (intro:), puis révélé par loader.ts.
 const logoClass = [
   'relative inline-flex text-2xl font-medium narrow tracking-[-0.01em] leading-none',
-  'transition-transform duration-600 ease-out-expo',
+  'origin-left transition-transform duration-600 ease-out-expo',
   'hover:scale-125 focus-visible:scale-125',
   'intro:opacity-0 motion-reduce:transition-none motion-reduce:opacity-100',
 ].join(' ');
@@ -20,7 +20,7 @@ const braceClass = 'absolute top-0 intro:opacity-0 motion-reduce:opacity-100';
 ---
 
 <header
-  class="fixed inset-x-0 top-0 z-50 flex items-center justify-between px-6 py-5 mix-blend-difference text-white md:px-10"
+  class="fixed inset-x-0 top-0 z-50 flex items-center justify-between px-6 py-5 mix-blend-difference text-white md:px-10 [html[data-header-color]_&]:mix-blend-normal [html[data-header-color]_&]:text-(--header-color)"
   transition:persist="site-header"
 >
   <!-- Au premier chargement, le CSS du loader vient se poser ici (voir loader.ts) -->
