@@ -19,6 +19,9 @@ interface Props {
   /** Masquer la barre de défilement (accueil) : le défilement reste normal, mais l'écran
    *  entier est utilisable et le contenu peut toucher le bord droit */
   hideScrollbar?: boolean;
+  /** Page sur fond noir, texte blanc (page Projets : les captures, souvent sur fond blanc,
+   *  ressortent mieux) */
+  dark?: boolean;
 }
 
 const {
@@ -27,6 +30,7 @@ const {
   namespace,
   footer = true,
   hideScrollbar = false,
+  dark = false,
 } = Astro.props;
 
 const fullTitle =
@@ -63,7 +67,7 @@ const introOncePerSession = false;
 
     <ClientRouter fallback="swap" />
   </head>
-  <body>
+  <body class:list={[dark && 'bg-ink! text-paper!']}>
     <Loader />
     <Header />
 

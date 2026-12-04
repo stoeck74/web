@@ -23,6 +23,8 @@ export function initHome(root: HTMLElement) {
 
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let setDelayRef: () => void = () => {};
+  const linkTriggers: ScrollTrigger[] = [];
+  let blockTl: gsap.core.Timeline | null = null;
 
   /* Après un passage d'un seul mouvement (projets, contact), on ne rend la main au défilement
      qu'une fois l'élan du geste épuisé : tant que des crans de molette ou de trackpad arrivent
@@ -67,16 +69,14 @@ export function initHome(root: HTMLElement) {
   if (skills && skillWords.length && !reduced) {
     // Position de la ligne dans la section (le décalage du sticky s'annule)
     const rowOffset = (row: HTMLElement) => row.getBoundingClientRect().top - skills.getBoundingClientRect().top;
-    // Décalage (px) : les compétences attendent que l'écran des compétences soit arrivé en haut et
-    // que le fond noir y soit posé (lien depuis l'accueil) ; le temps d'arrêt avant les projets
-    // est allongé d'autant (spacer)
+    // Décalage (px) : les compétences attendent que le fond soit passé au noir (fondu depuis
+    // l'accueil) ; le temps d'arrêt avant les projets est allongé d'autant (spacer)
     const firstRow = skillWords[0].closest('li') as HTMLElement;
-    const SKILL_DELAY_PX = () =>
-      Math.max(180, window.innerHeight * 0.97 + 220 - (rowOffset(firstRow) + firstRow.offsetHeight));
-    let SKILL_DELAY = SKILL_DELAY_PX();
+    const delayPx = () => Math.max(180, window.innerHeight * 0.97 + 120 - (rowOffset(firstRow) + firstRow.offsetHeight));
+    let SKILL_DELAY = delayPx();
     const spacer = root.querySelector<HTMLElement>('[data-skill-spacer]');
     const setDelay = () => {
-      SKILL_DELAY = SKILL_DELAY_PX();
+      SKILL_DELAY = delayPx();
       if (spacer) spacer.style.height = `calc(45svh + ${Math.round(SKILL_DELAY)}px)`;
     };
     setDelay();
@@ -217,7 +217,6 @@ export function initHome(root: HTMLElement) {
   const para = hero.querySelector<HTMLElement>('[data-hero-para]');
   let caretTl: gsap.core.Timeline | null = null;
   let caretBlock: HTMLElement | null = null;
-  const linkTriggers: ScrollTrigger[] = [];
   // marge intérieure du bloc, généreuse pour garder le côté aéré
   const boxPad = () => parseFloat(getComputedStyle(document.documentElement).fontSize) * (window.innerWidth >= 768 ? 2.75 : 1.5);
   // Bloc noir final : de la marge au-dessus du paragraphe jusqu'en bas de l'écran d'accueil,
@@ -225,13 +224,22 @@ export function initHome(root: HTMLElement) {
   // (mesures prises sur la place normale du paragraphe, sticky retiré le temps de mesurer)
   // Mesuré page en haut (le paragraphe est alors à sa place) puis gardé en mémoire : plus loin
   // dans la page, le paragraphe collé (sticky) fausserait la mesure
-  let rectCache: { left: number; top: number; right: number; bottom: number } | null = null;
+  let rectCache: { left: number; top: number; right: number; bottom: number; textLeft: number; textBottom: number; line: number } | null = null;
   const blockRect = () => {
     if (!rectCache || window.scrollY < 2) {
       const hr = hero.getBoundingClientRect();
       const pr = para!.getBoundingClientRect();
       const pad = boxPad();
-      rectCache = { left: pr.left - hr.left - pad, top: pr.top - hr.top - pad, right: pr.right - hr.left + pad, bottom: hero.clientHeight };
+      rectCache = {
+        left: pr.left - hr.left - pad,
+        top: pr.top - hr.top - pad,
+        right: pr.right - hr.left + pad,
+        bottom: hero.clientHeight,
+        // repères du texte (pour le tiret : en bas à gauche du paragraphe)
+        textLeft: pr.left - hr.left,
+        textBottom: pr.bottom - hr.top,
+        line: parseFloat(getComputedStyle(para!).lineHeight) || 28,
+      };
     }
     return rectCache;
   };
@@ -248,7 +256,7 @@ export function initHome(root: HTMLElement) {
     para.style.top = `${pad}px`; // collé en haut de l'écran, avec la marge du bloc
   };
   const placeBlock = () => {
-    if (!caretBlock || !para || linked) return;
+    if (!caretBlock || !para) return;
     const b = blockRect();
     gsap.set(caretBlock, { x: b.left, y: b.top, width: b.right - b.left, height: b.bottom - b.top });
     if (para.style.position === 'sticky') stickParagraph();
@@ -262,63 +270,48 @@ export function initHome(root: HTMLElement) {
     }
     return caretBlock;
   };
-  const boxParagraph = () => {
-    if (!para) return;
-    ensureBlock();
-    placeBlock();
-    stickParagraph();
-    // Blanc en mode « différence » : blanc sur le bloc noir, noir sur le fond clair ; quand le
-    // bloc s'écrase, la ligne de partage traverse le texte nettement
-    para.style.color = '#fff';
-    para.style.mixBlendMode = 'difference';
-    window.addEventListener('resize', placeBlock);
-    linkToSkills();
-  };
-
-  /* Lien vers les compétences : le bloc est une fenêtre sur la section suivante.
-     Au défilement, entre le haut de page et l'arrivée des compétences en haut de l'écran, la
-     fenêtre s'agrandit (lié au scroll) : son haut monte avec la page jusqu'au bord de l'écran,
-     ses côtés s'écartent jusqu'aux bords, son pied reste au bas de l'écran. Quand elle occupe tout l'écran, on est
-     dans les compétences (leur fond noir prend le relais). Aucune transition visible : le bloc
-     était un aperçu de la suite. Réversible en remontant. */
-  let skillsBg: HTMLElement | null = null;
-  let linked = false;
+  /* Après l'intro : le bloc noir n'est qu'un moment, pour amener le regard sur le paragraphe.
+     1. dès qu'on défile (minuté, réversible) : le noir du bloc s'efface, le texte repasse en noir ;
+     2. au défilement : fondu au noir de toute la page (accueil et compétences ensemble), sans
+        aucune frontière ; la baseline et le paragraphe passent en blanc à mi-chemin ; les
+        compétences s'écrivent ensuite en blanc sur le noir. Réversible en remontant. */
   const linkToSkills = () => {
     const skillsEl = root.querySelector<HTMLElement>('[data-skills]');
     const stageEl = root.querySelector<HTMLElement>('[data-stage]');
+    const title = hero.querySelector<HTMLElement>('h1');
     if (linkTriggers.length || !skillsEl || !stageEl || !caretBlock || !para) return;
-    skillsBg = document.createElement('div');
-    skillsBg.setAttribute('aria-hidden', 'true');
-    skillsBg.className = 'pointer-events-none absolute inset-0 bg-ink';
-    skillsEl.prepend(skillsBg);
-    gsap.set(skillsBg, { autoAlpha: 0 });
-    skillsEl.style.color = 'var(--color-paper)'; // les compétences ne s'affichent que sur le noir
-    const ease = gsap.parseEase('power3.inOut');
+    skillsEl.style.color = 'var(--color-paper)';
+    const css = getComputedStyle(document.documentElement);
+    const paper = css.getPropertyValue('--color-paper').trim() || '#f4f5f5';
+    const ink = css.getPropertyValue('--color-ink').trim() || '#0e0f10';
+    const mix = gsap.utils.interpolate(paper, ink);
+    const ease = gsap.parseEase('power2.inOut');
+    const fadeTargets = [hero, stageEl];
+    let dark = 0;
 
+    // 1. le noir du bloc s'efface
+    blockTl = gsap
+      .timeline({ paused: true })
+      .to(caretBlock, { autoAlpha: 0, duration: 0.7, ease: 'power2.inOut' }, 0)
+      // le texte bascule en noir quand le bloc est à moitié effacé (jamais gris sur gris)
+      .to(para, { color: () => (dark > 0.5 ? paper : ink), duration: 0.2, ease: 'none' }, 0.3);
+
+    // 2. le fondu au noir
     const update = (progress: number) => {
-      if (!caretBlock) return;
-      linked = progress > 0.001;
-      const full = progress >= 0.999;
-      gsap.set(skillsBg, { autoAlpha: full ? 1 : 0 });
-      gsap.set(caretBlock, { autoAlpha: full ? 0 : 1 });
-      if (!linked) {
-        placeBlock();
-        return;
-      }
-      // plus énergique : la fenêtre a fini de s'ouvrir aux deux tiers du chemin
-      const e = ease(Math.min(1, progress / 0.65));
-      const r = blockRect(); // place de départ (page en haut) : coordonnées de l'accueil = écran
-      const vw = hero.clientWidth;
-      const vh = window.innerHeight;
-      const left = r.left * (1 - e);
-      const right = r.right + (vw - r.right) * e;
-      // le haut suit la page (le texte reste dans la fenêtre) jusqu'au bord de l'écran
-      const top = Math.max(0, r.top - window.scrollY);
-      const bottom = r.bottom + (vh - r.bottom) * e;
-      gsap.set(caretBlock, { x: left, y: top + window.scrollY, width: right - left, height: bottom - top });
+      dark = ease(Math.min(1, progress / 0.65)); // complet aux deux tiers du chemin
+      gsap.set(fadeTargets, { backgroundColor: dark <= 0 ? '' : mix(dark) });
+      const light = dark > 0.5;
+      if (title) title.style.color = light ? 'var(--color-paper)' : '';
+      if (blockTl && blockTl.progress() === 1) para.style.color = light ? paper : ink;
     };
 
     linkTriggers.push(
+      ScrollTrigger.create({
+        trigger: hero,
+        start: 'bottom 98%',
+        onEnter: () => blockTl?.invalidate().play(),
+        onLeaveBack: () => blockTl?.reverse(),
+      }),
       ScrollTrigger.create({
         trigger: hero,
         start: 'top top',
@@ -331,6 +324,17 @@ export function initHome(root: HTMLElement) {
       }),
     );
   };
+
+  const boxParagraph = () => {
+    if (!para) return;
+    ensureBlock();
+    placeBlock();
+    stickParagraph();
+    para.style.color = 'var(--color-paper)';
+    window.addEventListener('resize', placeBlock);
+    linkToSkills();
+  };
+
   const caretToParagraph = () => {
     if (!caret || !para) {
       gsap.to(sentences, { autoAlpha: 1, duration: 0.8 });
@@ -890,8 +894,11 @@ export function initHome(root: HTMLElement) {
     intro.kill();
     caretTl?.kill();
     linkTriggers.forEach((t) => t.kill());
+    blockTl?.kill();
     ScrollTrigger.removeEventListener('refreshInit', setDelayRef);
-    skillsBg?.remove();
+    gsap.set([hero, root.querySelector('[data-stage]')].filter(Boolean), { clearProps: 'backgroundColor' });
+    const h1 = hero.querySelector<HTMLElement>('h1');
+    if (h1) h1.style.color = '';
     caretBlock?.remove();
     window.removeEventListener('resize', placeBlock);
     window.removeEventListener('resize', onResizeRect);

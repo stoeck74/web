@@ -4,7 +4,7 @@
  * à remplacer par des captures soignées avant la mise en ligne.
  */
 /** Palette d'intervention : toujours les mêmes, dans cet ordre ; chaque projet allume les siennes */
-export const SERVICES = ['Direction artistique', 'Identité visuelle', 'Site web', 'Photographie', 'Motion'] as const;
+export const SERVICES = ['Direction artistique', 'Identité visuelle', 'Développement web', 'Photographie', 'Motion'] as const;
 export type Service = (typeof SERVICES)[number];
 
 export interface Project {
@@ -48,11 +48,10 @@ export const projects: Project[] = [
     type: 'Photo + Web',
     year: '2026',
     url: 'https://dev.cedricstoecklin.com/',
-    services: ['Direction artistique', 'Site web', 'Photographie', 'Motion'],
+    services: ['Direction artistique', 'Développement web', 'Photographie', 'Motion'],
     featured: true,
     shots: shots('vulliet'),
     cover: '/covers/atelier-vulliet.webp',
-    coverVideo: '/videos/showcase/vulliet-home.mp4',
   },
   {
     slug: 'atelier-kanso',
@@ -60,7 +59,7 @@ export const projects: Project[] = [
     type: 'Web',
     year: '2026',
     url: 'https://dev2.cedricstoecklin.com/',
-    services: [...SERVICES],
+    services: SERVICES.filter((s) => s !== 'Photographie'),
     featured: true,
     color: '#e2d9bc',
     shots: shots('kanso'),
@@ -73,7 +72,7 @@ export const projects: Project[] = [
     type: 'Web',
     year: '2026',
     url: 'https://architypes.cedricstoecklin.com/',
-    services: [...SERVICES],
+    services: SERVICES.filter((s) => s !== 'Photographie'),
     color: '#fd4e1f',
     shots: shots('architypes'),
     cover: '/proto/sites/architypes/desktop-1.jpg',
