@@ -68,7 +68,15 @@ const tokens = (text: string) => text.split(/(\s+)/).filter(Boolean);
 // Ce qu'on crée, tapé à la suite dans l'introduction (le dernier reste) ; les cibles restent affichées
 const words = ['des images', 'des identités visuelles', 'des sites web'];
 /** Vidéo derrière la baseline (montage de projets) ; l'affiche s'affiche le temps du chargement */
-const heroVideo = { src: '/videos/hero.mp4', poster: '/covers/atelier-kanso.webp' };
+
+/* Pendant la frappe : photos d'architecture qui s'empilent autour du cadre de l'accueil, de
+   plus en plus vite ; la dernière se pose dans le cadre. Ordre choisi : intérieurs et
+   extérieurs, verticales et horizontales en alternance ; la dernière reste. */
+const stack = [
+  'vue-3-4', 'escalier-lumiere', 'doussard-59', 'cuisine', 'singulier-40', 'elevation-so-final-serre',
+  'master-1-w-person', 'p-10-2-ld', 'cuisine-22', 'grosplan-no', 'blur-2', 'panorama-arriere-v2',
+  'vue-salon', 'p-10-1', 'face-bureau-espace-negatif',
+].map((name) => `/images/stack/${name}.webp`);
 ---
 
 <Base title="Accueil" namespace="home" hideScrollbar>
@@ -80,43 +88,43 @@ const heroVideo = { src: '/videos/hero.mp4', poster: '/covers/atelier-kanso.webp
   <!-- Plan 0 — Introduction plein écran : la baseline au milieu exact de l'écran, un petit
        paragraphe dessous dans la colonne de droite, l'indication vers les projets en bas.
        Proportions reprises de Codrops Interlude (essai). Mise en place : voir home.ts. -->
-  <section data-hero class="relative grid h-svh grid-rows-[1fr_auto_1fr] px-gutter">
-    <!-- Trois rangées : un vide, la baseline, le reste. Les deux rangées extérieures sont
-         égales : la baseline est centrée verticalement dans l'écran. Baseline et paragraphe
-         tiennent dans une largeur fixe (72rem), centrée horizontalement. -->
+  <section data-hero class="relative grid min-h-svh grid-rows-[minmax(34svh,auto)_auto_1fr] px-gutter md:grid-rows-[22svh_auto_1fr]">
+    <!-- Trois rangées : un vide, le titre, le paragraphe. Ordinateur : le titre au quart de la
+         hauteur, pour laisser la place au paragraphe ; mobile : le vide du haut accueille la pile. Titre et paragraphe sont alignés
+         à gauche, sur le logo ; la pile de photos occupe la droite (au-dessus du titre sur mobile). -->
     <div class="min-h-[4.5rem]"></div>
 
-    <!-- Vidéo derrière la baseline (montage de projets), qui se dévoile avec l'arrivée de la
-         baseline puis tourne en boucle. Le texte passe devant. -->
-    <div data-hero-media aria-hidden="true" class="pointer-events-none absolute top-[16svh] left-[9vw] z-0 hidden aspect-[3/4] w-[25vw] max-w-[40rem] overflow-hidden md:block">
-      <video data-hero-media-item src={heroVideo.src} poster={heroVideo.poster} class="absolute inset-0 size-full object-cover" muted loop playsinline autoplay preload="auto"></video>
+    <!-- Pile de photos à droite, qui se forme pendant la frappe et reste (placée et animée par home.ts) -->
+    <div data-hero-stack aria-hidden="true" class="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+      {stack.map((src) => (
+        <img src={src} alt="" class="absolute top-0 left-0 object-cover opacity-0" decoding="async" draggable="false" />
+      ))}
     </div>
 
     <!-- Baseline : ce qu'on crée est tapé à la machine (des images, des identités visuelles,
          des sites web) ; « pour photographes & architectes » reste affiché.
          Sans JS : la version finale, sans curseur. -->
     <h1
-      class="narrow relative z-10 mx-auto w-full max-w-[72rem] text-display font-semibold md:whitespace-nowrap"
-      aria-label="Nous créons des images, des identités visuelles et des sites web pour photographes et architectes"
+      class="narrow relative z-10 w-full text-display font-semibold md:whitespace-nowrap"
+      aria-label="Je crée des images, des identités visuelles et des sites web pour les photographes et architectes"
     >
       <span class="block overflow-hidden pb-[0.12em]" aria-hidden="true">
         <span data-hero-line class="block"
-          >Nous créons <span data-typed data-words={JSON.stringify(words)}>{words[words.length - 1]}</span
+          >Je crée <span data-typed data-words={JSON.stringify(words)}>{words[words.length - 1]}</span
           ><span data-caret class="ml-[0.04em] inline-block h-[0.74em] w-[0.06em] bg-current align-[-0.02em] opacity-0"></span
         ></span>
       </span>
       <span class="block overflow-hidden pb-[0.12em]" aria-hidden="true">
-        <span data-hero-line class="block">pour photographes &amp; architectes.</span>
+        <span data-hero-line class="block">pour les photographes &amp; architectes.</span>
       </span>
     </h1>
 
-    <!-- Deux colonnes égales dans la même largeur que la baseline : le paragraphe démarre au milieu.
-         La rangée s'étire jusqu'en bas de l'écran : le paragraphe (sticky) y reste collé en défilant. -->
-    <div class="mx-auto grid w-full max-w-[72rem] content-stretch gap-x-xs pt-l min-[60rem]:grid-cols-2">
-      <p data-hero-para class="relative z-10 max-w-[30rem] self-start font-serif text-[clamp(1.375rem,1.1rem+0.7vw,1.875rem)] leading-[1.2] tracking-[-0.01em] min-[60rem]:col-start-2">
-        <span data-hero-text>Nous créons des sites web et des identités visuelles pour photographes et architectes.</span>{' '}
-        <span data-hero-text>Des sites centrés sur l’image, rapides, fluides à parcourir, soignés jusque dans les détails.</span>{' '}
-        <span data-hero-text>Des sites dont on se souvient et qui racontent votre histoire.</span>
+    <!-- Le paragraphe, juste sous le titre comme sa baseline, aligné à gauche -->
+    <div class="pt-m">
+      <p data-hero-para class="relative z-10 text-h1 leading-[1.12] tracking-[-0.035em] md:max-w-[64%]">
+        <span data-hero-text>Je travaille pour des photographes et des architectes pour leur créer un site à leur image&nbsp;:</span>{' '}
+        <span data-hero-text>simple, rapide, où leurs réalisations prennent toute la place.</span>{' '}
+        <span data-hero-text>Un site dont on se souvient et qui raconte leur histoire.</span>
       </p>
     </div>
 

@@ -9,10 +9,9 @@
  */
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { MotionPathPlugin } from 'gsap/MotionPathPlugin';
 import { getLenis, jumpToY, lockScroll, unlockScroll } from './scroll';
 
-gsap.registerPlugin(ScrollTrigger, MotionPathPlugin);
+gsap.registerPlugin(ScrollTrigger);
 
 const backEase = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2); // power3.inOut
 
@@ -24,7 +23,6 @@ export function initHome(root: HTMLElement) {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let setDelayRef: () => void = () => {};
   const linkTriggers: ScrollTrigger[] = [];
-  let blockTl: gsap.core.Timeline | null = null;
 
   /* Après un passage d'un seul mouvement (projets, contact), on ne rend la main au défilement
      qu'une fois l'élan du geste épuisé : tant que des crans de molette ou de trackpad arrivent
@@ -209,109 +207,36 @@ export function initHome(root: HTMLElement) {
     caret.classList.toggle('animate-caret', on);
   };
 
-  /* Fin de la frappe : le curseur part en courbe se poser au-dessus du paragraphe, calé à
-     droite (à la hauteur d'une ligne de texte), s'étire vers la gauche sur toute la largeur du
-     paragraphe, puis vers le bas jusqu'à la dernière ligne ; le paragraphe apparaît alors en
-     blanc dans ce bloc noir. À la fin, le bloc devient le fond du paragraphe lui-même (fond +
-     ombre pleine pour la marge) : il suit le paragraphe si la fenêtre change de taille. */
   const para = hero.querySelector<HTMLElement>('[data-hero-para]');
-  let caretTl: gsap.core.Timeline | null = null;
-  let caretBlock: HTMLElement | null = null;
-  // marge intérieure du bloc, généreuse pour garder le côté aéré
-  const boxPad = () => parseFloat(getComputedStyle(document.documentElement).fontSize) * (window.innerWidth >= 768 ? 2.75 : 1.5);
-  // Bloc noir final : de la marge au-dessus du paragraphe jusqu'en bas de l'écran d'accueil,
-  // sur la largeur du paragraphe (+ marge) ; recalé si la fenêtre change de taille
-  // (mesures prises sur la place normale du paragraphe, sticky retiré le temps de mesurer)
-  // Mesuré page en haut (le paragraphe est alors à sa place) puis gardé en mémoire : plus loin
-  // dans la page, le paragraphe collé (sticky) fausserait la mesure
-  let rectCache: { left: number; top: number; right: number; bottom: number; textLeft: number; textBottom: number; line: number } | null = null;
-  const blockRect = () => {
-    if (!rectCache || window.scrollY < 2) {
-      const hr = hero.getBoundingClientRect();
-      const pr = para!.getBoundingClientRect();
-      const pad = boxPad();
-      rectCache = {
-        left: pr.left - hr.left - pad,
-        top: pr.top - hr.top - pad,
-        right: pr.right - hr.left + pad,
-        bottom: hero.clientHeight,
-        // repères du texte (pour le tiret : en bas à gauche du paragraphe)
-        textLeft: pr.left - hr.left,
-        textBottom: pr.bottom - hr.top,
-        line: parseFloat(getComputedStyle(para!).lineHeight) || 28,
-      };
-    }
-    return rectCache;
-  };
-  const onResizeRect = () => (rectCache = null);
-  window.addEventListener('resize', onResizeRect);
+  let fastForwarding = false; // avance rapide de l'intro (on a défilé pendant)
+  const FAST_INTRO = 5;
 
-  /* Le texte défile normalement jusqu'à ce que son haut touche le haut de l'écran (à la marge
-     près) ; il y reste alors collé (sticky) pendant que le bloc continue de monter, et
-     s'arrête en bas du bloc noir (moins la marge) */
-  const stickParagraph = () => {
-    if (!para) return;
-    const pad = boxPad();
-    para.style.position = 'sticky';
-    para.style.top = `${pad}px`; // collé en haut de l'écran, avec la marge du bloc
-  };
-  const placeBlock = () => {
-    if (!caretBlock || !para) return;
-    const b = blockRect();
-    gsap.set(caretBlock, { x: b.left, y: b.top, width: b.right - b.left, height: b.bottom - b.top });
-    if (para.style.position === 'sticky') stickParagraph();
-  };
-  const ensureBlock = () => {
-    if (!caretBlock) {
-      caretBlock = document.createElement('div');
-      caretBlock.setAttribute('aria-hidden', 'true');
-      caretBlock.className = 'pointer-events-none absolute top-0 left-0 bg-ink';
-      hero.appendChild(caretBlock);
-    }
-    return caretBlock;
-  };
-  /* Après l'intro : le bloc noir n'est qu'un moment, pour amener le regard sur le paragraphe.
-     1. dès qu'on défile (minuté, réversible) : le noir du bloc s'efface, le texte repasse en noir ;
-     2. au défilement : fondu au noir de toute la page (accueil et compétences ensemble), sans
-        aucune frontière ; la baseline et le paragraphe passent en blanc à mi-chemin ; les
-        compétences s'écrivent ensuite en blanc sur le noir. Réversible en remontant. */
+  /* Après l'intro, au défilement : fondu au noir de toute la page (accueil et compétences
+     ensemble), sans aucune frontière ; la baseline et le paragraphe passent en blanc à mi-chemin ;
+     les compétences s'écrivent ensuite en blanc sur le noir. Réversible en remontant. */
   const linkToSkills = () => {
     const skillsEl = root.querySelector<HTMLElement>('[data-skills]');
     const stageEl = root.querySelector<HTMLElement>('[data-stage]');
     const title = hero.querySelector<HTMLElement>('h1');
-    if (linkTriggers.length || !skillsEl || !stageEl || !caretBlock || !para) return;
+    if (linkTriggers.length || !skillsEl || !stageEl || !para) return;
     skillsEl.style.color = 'var(--color-paper)';
     const css = getComputedStyle(document.documentElement);
     const paper = css.getPropertyValue('--color-paper').trim() || '#f4f5f5';
-    const ink = css.getPropertyValue('--color-ink').trim() || '#0e0f10';
-    const mix = gsap.utils.interpolate(paper, ink);
+    const mix = gsap.utils.interpolate(paper, css.getPropertyValue('--color-ink').trim() || '#0e0f10');
     const ease = gsap.parseEase('power2.inOut');
     const fadeTargets = [hero, stageEl];
     let dark = 0;
 
-    // 1. le noir du bloc s'efface
-    blockTl = gsap
-      .timeline({ paused: true })
-      .to(caretBlock, { autoAlpha: 0, duration: 0.7, ease: 'power2.inOut' }, 0)
-      // le texte bascule en noir quand le bloc est à moitié effacé (jamais gris sur gris)
-      .to(para, { color: () => (dark > 0.5 ? paper : ink), duration: 0.2, ease: 'none' }, 0.3);
-
-    // 2. le fondu au noir
+    // fondu au noir
     const update = (progress: number) => {
       dark = ease(Math.min(1, progress / 0.65)); // complet aux deux tiers du chemin
       gsap.set(fadeTargets, { backgroundColor: dark <= 0 ? '' : mix(dark) });
       const light = dark > 0.5;
       if (title) title.style.color = light ? 'var(--color-paper)' : '';
-      if (blockTl && blockTl.progress() === 1) para.style.color = light ? paper : ink;
+      para.style.color = light ? paper : '';
     };
 
     linkTriggers.push(
-      ScrollTrigger.create({
-        trigger: hero,
-        start: 'bottom 98%',
-        onEnter: () => blockTl?.invalidate().play(),
-        onLeaveBack: () => blockTl?.reverse(),
-      }),
       ScrollTrigger.create({
         trigger: hero,
         start: 'top top',
@@ -325,104 +250,17 @@ export function initHome(root: HTMLElement) {
     );
   };
 
-  const boxParagraph = () => {
-    if (!para) return;
-    ensureBlock();
-    placeBlock();
-    stickParagraph();
-    para.style.color = 'var(--color-paper)';
-    window.addEventListener('resize', placeBlock);
+  /* Fin de la frappe : le curseur s'éteint et le paragraphe apparaît, en noir sur le blanc, comme
+     la baseline du titre ; la suite (fondu vers les compétences) se met en place */
+  const showParagraph = () => {
+    if (caret) gsap.to(caret, { opacity: 0, duration: 0.2 });
+    gsap.to(sentences, { autoAlpha: 1, duration: 0.8, ease: 'power2.out', stagger: 0.12 });
     linkToSkills();
   };
 
-  const caretToParagraph = () => {
-    if (!caret || !para) {
-      gsap.to(sentences, { autoAlpha: 1, duration: 0.8 });
-      return;
-    }
-    const hr = hero.getBoundingClientRect();
-    const cr = caret.getBoundingClientRect();
-    const pr = para.getBoundingClientRect();
-    const pad = boxPad();
-    const line = parseFloat(getComputedStyle(para).lineHeight) || 28;
-    const box = blockRect();
-    const thin = Math.max(2, Math.min(cr.width, 4));
 
-    ensureBlock();
-    gsap.set(caretBlock, { x: cr.left - hr.left, y: cr.top - hr.top, width: cr.width, height: cr.height });
-    caret.style.visibility = 'hidden';
 
-    // Trajet en courbe : le curseur s'oriente dans le sens du déplacement, le haut devant (comme
-    // piloté par l'avant), avec un léger élan ; à l'arrivée il se redresse avec un rebond
-    const x0 = cr.left - hr.left;
-    const y0 = cr.top - hr.top;
-    const tx = box.right - thin;
-    const ty = box.top;
-    // Trajet dans un seul sens de mouvement (comme une voiture vue du dessus), orienté selon la
-    // trajectoire ; il arrive couché à l'horizontale en haut à droite du paragraphe et, sans
-    // s'arrêter, continue vers la gauche en s'allongeant, puis tombe jusqu'en bas.
-    const LEN = Math.min(80, (box.right - box.left) * 0.25); // longueur couché, à l'arrivée
-    const TRAVEL = 0.8;
-    // Fin du trajet : l'élément (pivoté d'un quart de tour) a son bout droit sur le bord droit
-    // du bloc et repose sur son bord haut
-    const endX = box.right - LEN / 2 - thin / 2;
-    const endY = box.top + thin / 2 - LEN / 2;
-    // Une grande boucle d'environ trois quarts de tour, dans le sens des aiguilles d'une montre,
-    // volontairement irrégulière (pas un cercle parfait) : il monte, passe au-dessus, redescend
-    // loin à droite, puis revient vers la gauche en bas de boucle, couché, sur le haut du bloc
-    const roomRight = window.innerWidth - hr.left - x0 - 24;
-    const R = Math.max(140, Math.min(320, roomRight / 2.15, (endY - 40) / 1.95));
-    const cx = x0 + R;
-    const cy = endY - R * 0.9;
-    const loop = [
-      { x: x0, y: y0 },
-      { x: cx - R * 0.95, y: cy - R * 0.4 },
-      { x: cx - R * 0.2, y: cy - R * 1.05 },
-      { x: cx + R * 0.8, y: cy - R * 0.62 },
-      { x: cx + R * 1.1, y: cy + R * 0.22 },
-      { x: Math.max(cx + R * 0.5, endX + R * 0.6), y: endY - R * 0.06 },
-      { x: endX + R * 0.25, y: endY },
-      { x: endX, y: endY },
-    ];
-    caretTl = gsap
-      .timeline()
-      .set(caretBlock, { transformOrigin: '50% 50%' })
-      .to(
-        caretBlock,
-        {
-          motionPath: {
-            path: loop,
-            curviness: 1.2,
-            autoRotate: 90,
-          },
-          duration: TRAVEL,
-          // départ turbo (comme un coup de plume qui trace une virgule), puis il garde de la
-          // vitesse jusqu'au bout (pas d'arrêt) : l'allongement prend le relais lancé
-          ease: (t: number) => 0.55 * (1 - Math.pow(1 - t, 3)) + 0.45 * t,
-        },
-        0,
-      )
-      .to(caretBlock, { width: thin, height: LEN, duration: TRAVEL * 0.4, ease: 'power2.out' }, TRAVEL * 0.15)
-      // couché : même trait, sans rotation (bout droit sur le bord droit du bloc)
-      .set(caretBlock, { rotation: 0, width: LEN, height: thin, x: box.right - LEN, y: box.top })
-      // il continue vers la gauche en s'allongeant…
-      .to(caretBlock, { x: box.left, width: box.right - box.left, duration: 0.6, ease: 'power3.out' })
-      // …puis tombe jusqu'en bas de l'écran
-      .to(caretBlock, { height: box.bottom - box.top, duration: 0.7, ease: 'power2.inOut' }, '-=0.3')
-      .call(boxParagraph)
-      .to(sentences, { autoAlpha: 1, duration: 0.8, ease: 'power2.out', stagger: 0.12 });
-  };
-
-  /* Vidéo derrière la baseline : elle se dévoile de gauche à droite avec l'arrivée de la
-     baseline, puis tourne en boucle */
-  const heroMedia = hero.querySelector<HTMLElement>('[data-hero-media-item]');
-  const showHeroMedia = () => {
-    if (!heroMedia) return;
-    gsap.fromTo(heroMedia, { clipPath: 'inset(0% 100% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 1, ease: 'expo.inOut' });
-    gsap.fromTo(heroMedia, { scale: 1.15 }, { scale: 1, duration: 1.6, ease: 'expo.out' });
-  };
-
-  const intro = gsap.timeline();
+  const intro = gsap.timeline({ paused: true }); // joué après la pile de photos (voir plus bas)
   if (!reduced && typed && words.length) {
     // Le premier mot est déjà écrit à l'arrivée (rien à attendre) : la frappe enchaîne
     // directement en l'effaçant pour taper le suivant
@@ -435,7 +273,6 @@ export function initHome(root: HTMLElement) {
       .to(cue, { autoAlpha: 1, y: 0, duration: 0.8, ease: 'expo.out' }, 0.7);
 
     words.forEach((word, w) => {
-      if (w === 0) intro.call(showHeroMedia, [], 0);
       if (w > 0) {
         intro.call(blink(false));
         for (let n = 1; n <= word.length; n++) {
@@ -443,12 +280,12 @@ export function initHome(root: HTMLElement) {
         }
       }
       if (w === words.length - 1) {
-        // Le dernier mot reste ; le curseur clignote trois fois puis part vers le paragraphe
+        // Le dernier mot reste ; le curseur clignote trois fois puis s'éteint, le paragraphe arrive
         intro.call(blink(false));
         for (let k = 0; k < 3; k++) {
           intro.set(caret, { opacity: 0 }, '+=0.2').set(caret, { opacity: 1 }, '+=0.2');
         }
-        intro.call(caretToParagraph, [], '+=0.15');
+        intro.addLabel('caret', '+=0.15').call(showParagraph, [], 'caret');
         return;
       }
       intro.call(blink(true), [], w === 0 ? 0.15 : undefined);
@@ -460,9 +297,100 @@ export function initHome(root: HTMLElement) {
       intro.call(blink(true)).to({}, { duration: 0.08 }); // courte respiration avant le mot suivant
     });
   } else {
-    // Sans animation : le paragraphe est directement dans son bloc noir
-    boxParagraph();
+    // Sans animation : le paragraphe est directement là
+    gsap.set(sentences, { autoAlpha: 1 });
+    linkToSkills();
   }
+
+  /* ---------- La pile de photos, pendant la frappe ----------
+     Deux rythmes en même temps : à gauche, la phrase se tape à son tempo ; à droite, les photos
+     tombent les unes sur les autres, coupées net (pas de fondu), sur un rythme plus rapide qui
+     accélère jusqu'au départ du curseur. Aucune ne repart : le tas reste formé. Tailles et
+     décalages varient un peu, sans rotation. Sur mobile, le tas se forme au-dessus du titre. */
+  const stackEl = hero.querySelector<HTMLElement>('[data-hero-stack]');
+  const stackImgs = stackEl ? [...stackEl.querySelectorAll<HTMLImageElement>('img')] : [];
+  const opening = gsap.timeline({ paused: true });
+  intro.paused(false);
+  opening.add(intro, 0);
+  const caretAt = intro.labels.caret;
+  if (stackEl && stackImgs.length) {
+    const hw = hero.clientWidth;
+    const hh = hero.clientHeight;
+    const small = hw < 768;
+    const cx = small ? hw / 2 : hw * 0.78;
+    // mobile : le tas tient entre le haut de l'écran (sous le menu) et le titre, quelle que soit
+    // la hauteur du téléphone ; il rétrécit s'il manque de place, sans jamais chevaucher le texte
+    const h1Top = (hero.querySelector('h1')?.getBoundingClientRect().top ?? hh * 0.45) - hero.getBoundingClientRect().top;
+    const zoneTop = 72; // sous le menu
+    const zone = Math.max(80, h1Top - 16 - zoneTop);
+    const fit = small ? Math.min(1, (zone * 0.9) / (hw * 0.42 * 1.25)) : 0.8; // mobile : la dernière (la plus haute) tient dans la zone ; ordinateur : à droite du paragraphe
+    const cy = small ? zoneTop + zone / 2 : window.innerHeight * 0.4;
+    const rand = gsap.utils.random;
+    const n = stackImgs.length;
+    // intervalles qui raccourcissent régulièrement (du simple au tiers) et remplissent le temps de
+    // la frappe, jusqu'au départ du curseur
+    const span = (caretAt ?? 0) - 0.25;
+    const weights = Array.from({ length: n - 1 }, (_, i) => Math.pow(1 / 3, i / Math.max(1, n - 2)));
+    const total = weights.reduce((a, b) => a + b, 0);
+    let t = 0.1;
+    stackImgs.forEach((img, i) => {
+      const portrait = /escalier|doussard|singulier|master|cuisine-22|blur|face-bureau/.test(img.src);
+      // la dernière, plus grande et centrée, recouvre le tas
+      const final = i === n - 1;
+      const w =
+        fit *
+        (final
+          ? hw * (small ? 0.42 : portrait ? 0.235 : 0.33)
+          : small
+            ? hw * (portrait ? rand(0.28, 0.34) : rand(0.42, 0.5))
+            : hw * (portrait ? rand(0.15, 0.19) : rand(0.22, 0.26)));
+      const h = w * (portrait ? 1.25 : 0.75);
+      const dx = final ? 0 : rand(-1, 1) * hw * (small ? 0.08 : 0.05);
+      const dy = final ? 0 : rand(-1, 1) * (small ? zone * 0.04 : hh * 0.07);
+      gsap.set(img, { width: w, height: h, x: cx - w / 2 + dx, y: cy - h / 2 + dy, zIndex: i });
+      if (reduced || !caretAt) {
+        gsap.set(img, { opacity: 1 }); // sans animation : le tas est déjà formé
+        return;
+      }
+      opening.set(img, { opacity: 1 }, t).fromTo(img, { scale: final ? 1.12 : 1.06 }, { scale: 1, duration: final ? 0.6 : 0.35, ease: 'expo.out' }, t);
+      if (i < n - 1) t += (weights[i] / total) * (span - 0.1);
+    });
+  }
+  // Départ quand les premières photos sont prêtes (au plus 0,8 s d'attente, sinon on part quand même)
+  Promise.race([
+    Promise.all(stackImgs.slice(0, 3).map((img) => img.decode().catch(() => {}))),
+    new Promise((r) => setTimeout(r, 800)),
+  ]).then(() => opening.play());
+
+  /* Avance rapide : si l'on fait défiler pendant l'intro, la suite ne nous retient pas. Au premier
+     geste, tout ce qui reste se joue en accéléré (mots, trajet du tiret, bloc, paragraphe) et la
+     page est dans son état final en moins d'une seconde ; si l'on est déjà descendu loin (plus de
+     la moitié de l'accueil), on saute directement à la fin. */
+  const introBusy = () => opening.isActive() || !opening.progress();
+  const finishIntro = () => {
+    opening.progress(1); // fin de la pile, dernier mot, paragraphe
+  };
+  const onIntroScrollIntent = () => {
+    if (!introBusy()) return;
+    if (window.scrollY > hero.offsetHeight * 0.5) {
+      finishIntro();
+      return;
+    }
+    if (fastForwarding) return;
+    fastForwarding = true;
+    opening.timeScale(FAST_INTRO);
+  };
+  const onIntroKey = (e: KeyboardEvent) => {
+    if ([' ', 'ArrowDown', 'PageDown', 'End'].includes(e.key)) onIntroScrollIntent();
+  };
+  const onIntroScroll = () => {
+    if (window.scrollY > 4) onIntroScrollIntent();
+  };
+  window.addEventListener('wheel', onIntroScrollIntent, { passive: true });
+  window.addEventListener('touchmove', onIntroScrollIntent, { passive: true });
+  window.addEventListener('keydown', onIntroKey);
+  window.addEventListener('scroll', onIntroScroll, { passive: true });
+
 
   /* ---------- Projets mis en avant ----------
      Deux colonnes sur tout l'écran, une par projet. Elles montent par-dessus les compétences
@@ -892,17 +820,17 @@ export function initHome(root: HTMLElement) {
 
   return () => {
     intro.kill();
-    caretTl?.kill();
+    opening.kill();
     linkTriggers.forEach((t) => t.kill());
-    blockTl?.kill();
     ScrollTrigger.removeEventListener('refreshInit', setDelayRef);
     gsap.set([hero, root.querySelector('[data-stage]')].filter(Boolean), { clearProps: 'backgroundColor' });
     const h1 = hero.querySelector<HTMLElement>('h1');
     if (h1) h1.style.color = '';
-    caretBlock?.remove();
-    window.removeEventListener('resize', placeBlock);
-    window.removeEventListener('resize', onResizeRect);
     window.removeEventListener('wheel', onUserInput);
+    window.removeEventListener('wheel', onIntroScrollIntent);
+    window.removeEventListener('touchmove', onIntroScrollIntent);
+    window.removeEventListener('keydown', onIntroKey);
+    window.removeEventListener('scroll', onIntroScroll);
     window.removeEventListener('touchmove', onUserInput);
     featuredExpand?.scrollTrigger?.kill();
     featuredExpand?.kill();

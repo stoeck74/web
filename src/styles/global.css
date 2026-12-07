@@ -7,7 +7,6 @@
    La couleur vient des photos des projets. */
 @theme {
   --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Instrument Serif", ui-serif, Georgia, serif; /* texte d'accroche (paragraphe de l'accueil) */
 
   --color-ink: #0e0f10;     /* texte, noir principal */
   --color-paper: #f4f5f5;   /* fond, blanc cassé froid */
