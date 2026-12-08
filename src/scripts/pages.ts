@@ -6,6 +6,7 @@
 import { gsap } from 'gsap';
 import { initHome } from './home';
 import { initProjects } from './projects-page';
+import { initAbout } from './about-page';
 
 type Cleanup = () => void;
 type PageInit = (root: HTMLElement) => Cleanup | void;
@@ -17,6 +18,10 @@ const pages: Record<string, PageInit> = {
 
   projects(root) {
     return initProjects(root);
+  },
+
+  about(root) {
+    return initAbout(root);
   },
 
   project(root) {

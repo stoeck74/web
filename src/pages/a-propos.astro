@@ -1,0 +1,70 @@
+---
+import Base from '../layouts/Base.astro';
+
+/* À propos : le titre (même échelle que Projets), une phrase de présentation, puis la photo à
+   gauche (collée pendant la lecture) et la bio à droite. En lisant, le portrait de face cède la
+   place au salut, tête baissée : la photo se dévoile du haut vers le bas, au rythme du texte. */
+---
+
+<Base title="À propos" namespace="about">
+  <h1 class="sr-only">À propos</h1>
+
+  <header data-about-head class="px-gutter pt-[16svh] pb-xl">
+    <p
+      data-about-title
+      aria-hidden="true"
+      class="narrow pb-[0.1em] text-[clamp(2.5rem,11vw,14rem)] leading-[0.86] font-bold tracking-[-0.03em] whitespace-nowrap [clip-path:inset(-5%_-2%_-12%_-2%)]"
+    >
+      {'À propos'.split('').map((l) => <span class="inline-block whitespace-pre">{l}</span>)}
+    </p>
+    <p data-about-lead class="mt-xl text-h1 leading-[1.12] tracking-[-0.035em] md:max-w-[80%]">
+      Je m’appelle Cédric. Photographe d’architecture et développeur, je vis et travaille à Annecy.
+    </p>
+  </header>
+
+  <section data-about-body class="grid gap-l px-gutter pb-xl md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:gap-xl">
+    {/* La photo : de face, puis le salut par-dessus, dévoilé au défilement */}
+    <div class="md:sticky md:top-[14svh] md:self-start">
+      <div data-about-photo class="relative aspect-square w-full overflow-hidden bg-ink md:max-w-[72svh]">
+        <img src="/images/about/portrait.webp" alt="Portrait de Cédric Stoecklin" class="absolute inset-0 size-full object-cover" draggable="false" />
+        <img
+          data-about-salut
+          src="/images/about/salut.webp"
+          alt=""
+          aria-hidden="true"
+          class="absolute inset-0 size-full object-cover [clip-path:inset(0_0_100%_0)]"
+          draggable="false"
+        />
+      </div>
+    </div>
+
+    {/* La bio */}
+    <div data-about-bio class="flex flex-col gap-l text-lead md:pt-[8svh] md:pb-[30svh]">
+      <p data-about-p>
+        J’ai commencé par le web. Quinze ans à concevoir et développer des sites, d’abord comme chef de projet, puis
+        à mon compte.
+      </p>
+      <p data-about-p>
+        Depuis sept ans, je photographie l’architecture&nbsp;: des bâtiments, des intérieurs, la lumière qui les
+        traverse. Ce métier m’a appris à regarder, à cadrer, à attendre la bonne heure.
+      </p>
+      <p data-about-p>
+        Aujourd’hui, je réunis les deux. Je crée des sites pour les photographes et les architectes&nbsp;: des gens
+        qui savent ce que vaut une image, et qui veulent un site qui la respecte. Simple, rapide, où leurs
+        réalisations prennent toute la place.
+      </p>
+      <p data-about-p>
+        Chaque site est fait sur mesure, avec des outils open source&nbsp;: vous en restez propriétaire, et libre de
+        le faire vivre comme vous l’entendez.
+      </p>
+      <p data-about-p class="pt-m">
+        <a
+          href="/#contact"
+          class="narrow inline-flex items-center gap-2xs text-h2 font-semibold transition-[gap] duration-300 hover:gap-s"
+        >
+          Discutons-en <span aria-hidden="true">→</span>
+        </a>
+      </p>
+    </div>
+  </section>
+</Base>

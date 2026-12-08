@@ -70,12 +70,13 @@ export function initHome(root: HTMLElement) {
     // Décalage (px) : les compétences attendent que le fond soit passé au noir (fondu depuis
     // l'accueil) ; le temps d'arrêt avant les projets est allongé d'autant (spacer)
     const firstRow = skillWords[0].closest('li') as HTMLElement;
-    const delayPx = () => Math.max(180, window.innerHeight * 0.97 + 120 - (rowOffset(firstRow) + firstRow.offsetHeight));
+    // la première compétence s'écrit dès que le noir est installé (à mi-écran de défilement)
+    const delayPx = () => window.innerHeight * 0.5 - (rowOffset(firstRow) + firstRow.offsetHeight);
     let SKILL_DELAY = delayPx();
     const spacer = root.querySelector<HTMLElement>('[data-skill-spacer]');
     const setDelay = () => {
       SKILL_DELAY = delayPx();
-      if (spacer) spacer.style.height = `calc(45svh + ${Math.round(SKILL_DELAY)}px)`;
+      if (spacer) spacer.style.height = `${Math.max(0, Math.round(window.innerHeight * 0.3 + SKILL_DELAY))}px`;
     };
     setDelay();
     ScrollTrigger.addEventListener('refreshInit', setDelay);
@@ -229,7 +230,7 @@ export function initHome(root: HTMLElement) {
 
     // fondu au noir
     const update = (progress: number) => {
-      dark = ease(Math.min(1, progress / 0.65)); // complet aux deux tiers du chemin
+      dark = ease(Math.min(1, progress / 0.45)); // complet avant la moitié du chemin
       gsap.set(fadeTargets, { backgroundColor: dark <= 0 ? '' : mix(dark) });
       const light = dark > 0.5;
       if (title) title.style.color = light ? 'var(--color-paper)' : '';
